@@ -18,6 +18,12 @@ create table if not exists public.cans (
   updated_at  timestamptz not null default now()
 );
 
+-- Colonnes ajoutées par la v2 (scan du code-barres, photos Open Food Facts)
+alter table public.cans add column if not exists barcode text check (barcode ~ '^[0-9]{6,14}$');
+alter table public.cans add column if not exists alt_version boolean not null default false;
+alter table public.cans add column if not exists image_source text check (image_source in ('off', 'perso'));
+
+create index if not exists cans_barcode_idx on public.cans (barcode);
 create index if not exists cans_series_idx on public.cans (series);
 create index if not exists cans_created_idx on public.cans (created_at desc);
 

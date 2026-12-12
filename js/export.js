@@ -1,11 +1,11 @@
-// Exports : image (collage), page HTML autonome, CSV, JSON.
-import { esc, imageSrc, placeholderSVG, seriesHue, inlineImage } from './ui.js';
+// Exports : image PNG (cartes de la galerie), CSV, sauvegarde JSON.
+import { STAR_PATH } from './ui.js';
 
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 // Partage natif (mobile) si possible, sinon téléchargement.
-export async function deliver(file, { preferShare = true } = {}) {
-  if (preferShare && navigator.canShare?.({ files: [file] })) {
+export async function deliver(file) {
+  if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: file.name });
       return 'shared';
@@ -25,9 +25,9 @@ export async function deliver(file, { preferShare = true } = {}) {
 // ─── CSV (séparateur « ; » + BOM pour Excel en français) ───
 export function toCSV(rows) {
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = ['Nom', 'Série', 'Note (/5)', 'Notes', 'Image', 'Ajoutée le'];
+  const head = ['Nom', 'Collection', 'Note (/5)', 'Commentaire', 'Code-barres', 'Version alternative', 'Photo', 'Ajoutée le'];
   const lines = rows.map((r) => [
-    r.name, r.series, r.rating, r.notes,
+    r.name, r.series, r.rating || '', r.notes, r.barcode, r.alt_version ? 'oui' : '',
     r.image_url?.startsWith('data:') ? '' : r.image_url,
     (r.created_at || '').slice(0, 10),
   ].map(cell).join(';'));
@@ -36,155 +36,145 @@ export function toCSV(rows) {
 }
 
 // ─── JSON (sauvegarde / ré-import) ───
+const KEEP = ['name', 'series', 'rating', 'notes', 'barcode', 'alt_version', 'image_url', 'image_source', 'created_at'];
 export function toJSON(rows) {
-  const data = rows.map(({ name, series, rating, notes, image_url, created_at }) =>
-    ({ name, series, rating, notes, image_url, created_at }));
-  return new File([JSON.stringify({ app: 'collection-monster', version: 1, exported_at: new Date().toISOString(), cans: data }, null, 2)],
+  const cans = rows.map((r) => Object.fromEntries(KEEP.map((k) => [k, r[k] ?? null])));
+  return new File([JSON.stringify({ app: 'collection-monster', version: 2, exported_at: new Date().toISOString(), cans }, null, 2)],
     `collection-monster-${stamp()}.json`, { type: 'application/json' });
 }
 
 export async function parseImport(file) {
-  const json = JSON.parse(await file.text());
+  let json;
+  try { json = JSON.parse(await file.text()); } catch { throw new Error("Ce fichier n'est pas une sauvegarde valide."); }
   const list = Array.isArray(json) ? json : json.cans;
   if (!Array.isArray(list)) throw new Error('Fichier non reconnu.');
-  return list.filter((c) => c && c.name);
+  return list.filter((c) => c && typeof c.name === 'string' && c.name.trim());
 }
 
-// ─── Page HTML autonome (images intégrées, recherche incluse) ───
-export async function toHTML(rows, title, onProgress) {
-  const images = [];
-  for (let i = 0; i < rows.length; i++) {
-    images.push(await inlineImage(imageSrc(rows[i])));
-    onProgress?.(i + 1, rows.length);
+// ─── Image PNG : les cartes de la galerie, style bohème clair ───
+const C = { bg: '#FBF8F3', card: '#FFFFFF', ink: '#4E3B2E', muted: '#6E5E50', terra: '#C08457', off: '#EADFD2', blob: '#E9DCCB', patch: 'rgba(230,211,188,.7)', olive: '#5E5A2E' };
+const BLOB = new Path2D('M44.6,-58.3C57.3,-49.7,66.2,-35.1,70.1,-19.3C74,-3.5,72.9,13.5,65.7,27.4C58.5,41.3,45.2,52.2,30.2,59.6C15.2,67,-1.5,70.9,-18.4,67.6C-35.3,64.3,-52.4,53.8,-62.3,38.6C-72.2,23.4,-74.9,3.5,-70.3,-14.2C-65.7,-31.9,-53.8,-47.4,-38.9,-55.5C-24,-63.6,-6,-64.3,9.6,-62.6C25.2,-60.9,31.9,-66.9,44.6,-58.3Z');
+const STAR = new Path2D(STAR_PATH);
+
+function drawBlob(ctx, x, y, size, color, rot = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(size / 150, size / 150);
+  ctx.fillStyle = color;
+  ctx.fill(BLOB);
+  ctx.restore();
+}
+
+function drawSprig(ctx, x, y, h, rot) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  const k = h / 160;
+  ctx.scale(k, k);
+  ctx.strokeStyle = C.olive; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(30, 160); ctx.bezierCurveTo(27, 110, 34, 60, 30, 4); ctx.stroke();
+  ctx.fillStyle = C.olive;
+  for (let i = 0; i < 8; i++) {
+    const left = i % 2 === 0, cx = left ? 21 : 39, cy = 150 - i * 17;
+    ctx.beginPath(); ctx.ellipse(cx, cy, 5, 13, (left ? -35 : 35) * Math.PI / 180, 0, Math.PI * 2); ctx.fill();
   }
-  const cards = rows.map((r, i) => `
-<article class="c" data-q="${esc((r.name + ' ' + r.series).toLowerCase())}">
-  <div class="i"><img src="${images[i]}" alt="${esc(r.name)}" loading="lazy"></div>
-  <div class="b"><h3>${esc(r.name)}</h3>
-  <span class="s" style="--h:${seriesHue(r.series)}">${esc(r.series)}</span>
-  <div class="r">${'<b>★</b>'.repeat(r.rating)}${'<i>★</i>'.repeat(5 - r.rating)}</div>
-  ${r.notes ? `<p>${esc(r.notes)}</p>` : ''}</div>
-</article>`).join('');
-
-  const html = `<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title>
-<style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#121214;color:#f2f2f5;padding:20px}
-h1{margin:0 0 4px;font-size:1.6rem}.sub{color:#9a9aa5;margin:0 0 16px}
-input{width:100%;max-width:420px;padding:10px 14px;border-radius:10px;border:1px solid #2e2e35;background:#1c1c20;color:inherit;font-size:1rem;margin-bottom:18px}
-.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
-.c{background:#1c1c20;border:1px solid #2a2a30;border-radius:14px;overflow:hidden}
-.i{aspect-ratio:1;background:#fff;display:flex;align-items:center;justify-content:center}.i img{width:100%;height:100%;object-fit:contain}
-.b{padding:12px 14px 14px}h3{margin:0 0 8px;font-size:1rem}
-.s{display:inline-block;font-size:.75rem;padding:2px 8px;border-radius:99px;background:hsl(var(--h) 60% 22%);color:hsl(var(--h) 90% 78%);margin-bottom:8px}
-.r{display:inline-block;background:#2a2a31;border-radius:8px;padding:2px 8px;letter-spacing:2px}.r b{color:#b388ff}.r i{color:#4a4a55;font-style:normal}
-p{color:#b4b4bd;font-size:.85rem;margin:8px 0 0}
-</style></head><body>
-<h1>${esc(title)}</h1><p class="sub">${rows.length} canette${rows.length > 1 ? 's' : ''} · exporté le ${new Date().toLocaleDateString('fr-FR')}</p>
-<input type="search" placeholder="Rechercher…" oninput="var q=this.value.toLowerCase();document.querySelectorAll('.c').forEach(function(c){c.style.display=c.dataset.q.indexOf(q)>-1?'':'none'})">
-<main class="g">${cards}</main>
-</body></html>`;
-  return new File([html], `collection-monster-${stamp()}.html`, { type: 'text/html' });
+  ctx.beginPath(); ctx.ellipse(30, 8, 4.5, 10, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
 }
 
-// ─── Image PNG (collage de cartes, pratique pour WhatsApp, etc.) ───
-function loadImg(src) {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    const t = setTimeout(() => resolve(null), 12_000);
-    img.onload = () => { clearTimeout(t); resolve(img); };
-    img.onerror = () => { clearTimeout(t); resolve(null); };
-    img.src = src;
-  });
+function wrap(ctx, text, maxW, maxLines) {
+  const words = String(text).split(/\s+/);
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    const t = cur ? `${cur} ${w}` : w;
+    if (ctx.measureText(t).width <= maxW || !cur) cur = t;
+    else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) {
+    let last = lines.slice(maxLines - 1).join(' ');
+    while (last.length > 1 && ctx.measureText(last + '…').width > maxW) last = last.slice(0, -1);
+    return [...lines.slice(0, maxLines - 1), last + '…'];
+  }
+  return lines;
 }
 
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h);
-}
-
-function fitText(ctx, text, maxW) {
-  if (ctx.measureText(text).width <= maxW) return text;
-  let t = text;
-  while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
-  return t + '…';
-}
-
-export async function toImage(rows, title, onProgress) {
+export async function toImage(rows, subtitle) {
+  await Promise.all([
+    document.fonts.load('700 60px "Dancing Script"'),
+    document.fonts.load('600 18px Poppins'), document.fonts.load('500 12px Poppins'),
+  ]).catch(() => {});
   const n = Math.max(rows.length, 1);
-  const cols = Math.max(2, Math.min(8, Math.ceil(Math.sqrt(n * 0.8))));
-  const rowsCount = Math.ceil(n / cols);
-  const CW = 260, IMG = 260, TXT = 96, GAP = 18, PAD = 32, HEAD = 96;
+  const cols = n <= 4 ? 2 : n <= 12 ? 3 : n <= 40 ? 4 : 5;
+  const CW = 300, CH = 150, GAP = 22, PAD = 48, HEAD = 150;
+  const lines = Math.ceil(n / cols);
   const W = PAD * 2 + cols * CW + (cols - 1) * GAP;
-  const H = PAD * 2 + HEAD + rowsCount * (IMG + TXT) + (rowsCount - 1) * GAP + 30;
+  const H = PAD + HEAD + lines * CH + (lines - 1) * GAP + PAD + 40;
 
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
-  const font = (w, s) => `${w} ${s}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  const font = (w, s, fam = 'Poppins, sans-serif') => `${w} ${s}px ${fam}`;
 
-  ctx.fillStyle = '#121214';
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#f2f2f5';
-  ctx.font = font(800, 34);
-  ctx.textBaseline = 'top';
-  ctx.fillText(title, PAD, PAD);
-  ctx.fillStyle = '#9a9aa5';
-  ctx.font = font(500, 18);
-  ctx.fillText(`${rows.length} canette${rows.length > 1 ? 's' : ''} · ${new Date().toLocaleDateString('fr-FR')}`, PAD, PAD + 46);
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  // tache du bas
+  const ph = Math.min(H * 0.35, 420);
+  ctx.fillStyle = C.patch;
+  ctx.beginPath();
+  ctx.moveTo(0, H - ph * 0.58);
+  ctx.bezierCurveTo(W * 0.31, H - ph * 0.8, W * 0.59, H - ph * 0.38, W, H - ph * 0.76);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+  // décor de l'en-tête
+  drawBlob(ctx, W - 40, 40, 260, C.blob, 0.2);
+  drawBlob(ctx, W - 180, 90, 80, C.terra, 0.5);
+  drawSprig(ctx, W - 120, -10, 190, 0.3);
 
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = C.ink;
+  ctx.font = font(700, 64, '"Dancing Script", cursive');
+  ctx.fillText('Ma collection', PAD, PAD + 60);
+  ctx.fillStyle = C.muted;
+  ctx.font = font(500, 16);
+  ctx.letterSpacing = '4px';
+  ctx.fillText(subtitle.toUpperCase(), PAD, PAD + 96);
+  ctx.letterSpacing = '0px';
+
+  rows.forEach((r, i) => {
     const x = PAD + (i % cols) * (CW + GAP);
-    const y = PAD + HEAD + Math.floor(i / cols) * (IMG + TXT + GAP);
-
+    const y = PAD + HEAD + Math.floor(i / cols) * (CH + GAP);
     ctx.save();
-    roundRect(ctx, x, y, CW, IMG + TXT, 14);
-    ctx.fillStyle = '#1c1c20';
-    ctx.fill();
-    ctx.clip();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x, y, CW, IMG);
-    const img = (await loadImg(imageSrc(r))) || (await loadImg(placeholderSVG(r)));
-    if (img) {
-      const s = Math.min(IMG / img.naturalWidth, IMG / img.naturalHeight);
-      const w = img.naturalWidth * s, h = img.naturalHeight * s;
-      ctx.drawImage(img, x + (CW - w) / 2, y + (IMG - h) / 2, w, h);
-    }
+    ctx.shadowColor = 'rgba(120,90,60,.10)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 5;
+    ctx.beginPath(); ctx.roundRect(x, y, CW, CH, 28); ctx.fillStyle = C.card; ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(x, y, CW, CH, 28); ctx.clip();
+    drawBlob(ctx, x + CW - 10, y + 10, 110, C.blob, i);
     ctx.restore();
 
-    ctx.fillStyle = '#f2f2f5';
-    ctx.font = font(700, 18);
-    ctx.fillText(fitText(ctx, r.name, CW - 28), x + 14, y + IMG + 14);
-    ctx.font = font(500, 13);
-    const hue = seriesHue(r.series);
-    const label = fitText(ctx, r.series, CW / 2);
-    const lw = ctx.measureText(label).width + 16;
-    roundRect(ctx, x + 14, y + IMG + 44, lw, 22, 11);
-    ctx.fillStyle = `hsl(${hue} 60% 22%)`;
-    ctx.fill();
-    ctx.fillStyle = `hsl(${hue} 90% 78%)`;
-    ctx.fillText(label, x + 22, y + IMG + 48);
-
-    ctx.font = font(400, 18);
+    ctx.fillStyle = C.muted; ctx.font = font(500, 13); ctx.letterSpacing = '3px';
+    ctx.fillText(String(r.series || '').toUpperCase().slice(0, 22), x + 22, y + 36);
+    ctx.letterSpacing = '0px';
+    ctx.fillStyle = C.ink; ctx.font = font(600, 20);
+    wrap(ctx, r.name, CW - 60, 2).forEach((l, k) => ctx.fillText(l, x + 22, y + 66 + k * 26));
     for (let s = 0; s < 5; s++) {
-      ctx.fillStyle = s < r.rating ? '#b388ff' : '#4a4a55';
-      ctx.fillText('★', x + CW - 14 - (5 - s) * 19, y + IMG + 45);
+      ctx.save();
+      ctx.translate(x + 20 + s * 22, y + CH - 38);
+      ctx.scale(0.8, 0.8);
+      ctx.fillStyle = s < r.rating ? C.terra : C.off;
+      ctx.fill(STAR);
+      ctx.restore();
     }
-    onProgress?.(i + 1, rows.length);
-  }
+    if (r.alt_version) {
+      ctx.fillStyle = C.muted; ctx.font = font(400, 12);
+      ctx.fillText('version alt.', x + CW - 92, y + CH - 22);
+    }
+  });
 
-  ctx.fillStyle = '#5c5c66';
-  ctx.font = font(500, 14);
-  ctx.fillText('Collection Monster', PAD, H - PAD - 4);
+  ctx.fillStyle = C.muted; ctx.font = font(500, 14);
+  ctx.fillText(`Collection Monster · ${new Date().toLocaleDateString('fr-FR')}`, PAD, H - PAD + 10);
 
-  let blob;
-  try {
-    blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
-  } catch {
-    throw new Error("Certaines images bloquent l'export (hébergées sur un autre site). Utilise plutôt l'export HTML.");
-  }
+  const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
   return new File([blob], `collection-monster-${stamp()}.png`, { type: 'image/png' });
 }

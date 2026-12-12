@@ -3,163 +3,241 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Collection Monster</title>
+  <title>Ma collection Monster</title>
   <meta name="description" content="Ma collection de canettes Monster">
-  <meta name="theme-color" content="#121214">
-  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#FBF8F3" id="meta-theme">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Monster">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preload" href="fonts/dancing-script-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/poppins-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Thème appliqué avant l'affichage pour éviter un flash.
+    (function () {
+      var t = localStorage.getItem('mc_theme') || 'auto';
+      var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <img src="icons/icon.svg" alt="" width="34" height="34">
-      <div>
-        <h1>Ma collection Monster</h1>
-        <p id="count" class="muted">Chargement…</p>
+  <svg class="patch" viewBox="0 0 390 240" preserveAspectRatio="none" aria-hidden="true"><path d="M0 101 C120 48 230 149 390 58 L390 240 L0 240 Z"/></svg>
+
+  <main id="app">
+    <!-- ───────────── Galerie ───────────── -->
+    <section class="view" id="view-gallery" data-view="gallery" hidden>
+      <div class="deco-head" aria-hidden="true"></div>
+      <header class="page-head">
+        <h1 class="script">Ma collection</h1>
+        <p class="eyebrow" id="count">Chargement…</p>
+      </header>
+      <div id="banner" class="banner" hidden></div>
+      <div class="searchbar">
+        <input id="q" type="search" placeholder="Rechercher une canette…" autocomplete="off" aria-label="Rechercher par nom">
+        <button type="button" id="btn-filters" class="search-btn" aria-label="Filtres et tri">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>
+          <span class="dot" id="filters-dot" hidden></span>
+        </button>
       </div>
-    </div>
-    <div class="actions">
-      <button id="btn-export" class="btn ghost" type="button" title="Exporter / partager">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v12m0-12 4 4m-4-4-4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span class="label">Exporter</span>
-      </button>
-      <button id="btn-add" class="btn primary" type="button" hidden>
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-        <span class="label">Ajouter</span>
-      </button>
-      <button id="btn-auth" class="btn icon" type="button" title="Connexion">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </button>
-    </div>
-  </header>
+      <div class="chips scroll" id="chips" role="group" aria-label="Filtrer par collection"></div>
+      <div class="grid" id="grid" aria-live="polite"></div>
+      <div class="empty" id="empty" hidden></div>
+      <a href="#/ajout" class="fab" id="fab" aria-label="Ajouter une canette" hidden>
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </a>
+    </section>
 
-  <div id="banner" class="banner" hidden></div>
+    <!-- ───────────── Fiche ───────────── -->
+    <section class="view" id="view-detail" data-view="detail" hidden></section>
 
-  <section class="toolbar" aria-label="Recherche et filtres">
-    <div class="search">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <input id="q" type="search" placeholder="Rechercher une canette…" autocomplete="off" aria-label="Rechercher par nom">
-    </div>
-    <div class="selects">
-      <label class="select">
-        <span>Note</span>
-        <select id="f-rating">
-          <option value="">Toutes</option>
-          <option value="5">★★★★★ uniquement</option>
-          <option value="4+">4 ★ et plus</option>
-          <option value="3+">3 ★ et plus</option>
-          <option value="2+">2 ★ et plus</option>
-          <option value="1+">1 ★ et plus</option>
-          <option value="0">Pas encore notées</option>
-        </select>
-      </label>
-      <label class="select">
-        <span>Tri</span>
-        <select id="f-sort">
-          <option value="recent">Plus récentes</option>
-          <option value="name">Nom (A → Z)</option>
-          <option value="rating">Meilleure note</option>
-          <option value="series">Série</option>
-        </select>
-      </label>
-    </div>
-    <div id="chips" class="chips" role="group" aria-label="Filtrer par série"></div>
-  </section>
+    <!-- ───────────── Ajout / modification ───────────── -->
+    <section class="view" id="view-edit" data-view="edit" hidden>
+      <div class="deco-head small" aria-hidden="true"></div>
+      <header class="edit-head">
+        <button type="button" class="round-btn" id="edit-close" aria-label="Fermer">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+        <h1 class="script" id="edit-title">Nouvelle canette</h1>
+      </header>
 
-  <main>
-    <div id="grid" class="grid" aria-live="polite"></div>
-    <div id="empty" class="empty" hidden></div>
-  </main>
+      <div id="lookup-zone">
+        <div class="scanner" id="scanner">
+          <video id="scan-video" playsinline muted></video>
+          <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+          <span class="bars" aria-hidden="true"></span>
+          <span class="laser" aria-hidden="true"></span>
+          <button type="button" class="scan-label" id="scan-toggle">Touche pour scanner le code-barres</button>
+        </div>
 
-  <!-- Détail -->
-  <dialog id="dlg-detail" class="sheet">
-    <div class="sheet-body detail" id="detail-body"></div>
-  </dialog>
-
-  <!-- Ajout / modification -->
-  <dialog id="dlg-edit" class="sheet">
-    <form id="form-edit" class="sheet-body" method="dialog">
-      <h2 id="edit-title">Nouvelle canette</h2>
-      <div class="photo-field">
-        <label class="photo" for="f-file">
-          <img id="f-preview" alt="Aperçu" hidden>
-          <span id="f-photo-hint">📷 Ajouter une photo</span>
-        </label>
-        <input id="f-file" type="file" accept="image/*" hidden>
-        <div class="photo-actions">
-          <button type="button" class="btn small ghost" id="f-photo-url">Utiliser une URL</button>
-          <button type="button" class="btn small ghost" id="f-photo-remove" hidden>Retirer la photo</button>
+        <div class="lookup">
+          <label class="field-search">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="off-q" type="search" placeholder="ou chercher par nom / code-barres…" autocomplete="off" aria-label="Chercher sur Open Food Facts">
+          </label>
+          <ul class="off-results card" id="off-results" hidden></ul>
         </div>
       </div>
-      <label class="field"><span>Nom</span>
-        <input id="f-name" required maxlength="120" placeholder="ex. Rehab Pêche">
-      </label>
-      <label class="field"><span>Série / collection</span>
-        <input id="f-series" required maxlength="60" list="series-list" placeholder="ex. Rehab">
-        <datalist id="series-list"></datalist>
-      </label>
-      <div class="field"><span>Note</span>
-        <div id="f-rating-pick" class="rating-pick" role="radiogroup" aria-label="Note sur 5"></div>
+
+      <div class="card photo-card" id="photo-card"></div>
+      <input type="file" id="photo-file" accept="image/*" hidden>
+
+      <form id="edit-form" class="edit-form" novalidate>
+        <label class="field">
+          <span>Nom</span>
+          <input id="f-name" name="name" maxlength="120" autocomplete="off" placeholder="Ex. Rehab Citron">
+        </label>
+        <div class="field">
+          <span>Collection</span>
+          <div class="chips wrap" id="f-series-chips" role="radiogroup" aria-label="Collection"></div>
+          <input id="f-series-new" maxlength="60" placeholder="Nom de la nouvelle collection" hidden>
+        </div>
+        <div class="field row">
+          <span>Ma note</span>
+          <div class="stars-pick" id="f-rating" role="radiogroup" aria-label="Note sur 5"></div>
+        </div>
+        <label class="field">
+          <span class="sr-only">Commentaire</span>
+          <textarea id="f-notes" maxlength="1000" rows="3" placeholder="Un commentaire ? (goût, où tu l'as trouvée…)"></textarea>
+        </label>
+        <label class="toggle-line">
+          <input type="checkbox" id="f-alt">
+          <span class="switch" aria-hidden="true"></span>
+          <span>Version alternative <small>(autre édition, autre pays, nouveau design…)</small></span>
+        </label>
+        <button type="submit" class="cta" id="edit-submit">Ajouter à ma collection</button>
+        <button type="button" class="link danger" id="edit-delete" hidden>Supprimer cette canette</button>
+      </form>
+    </section>
+
+    <!-- ───────────── Stats ───────────── -->
+    <section class="view" id="view-stats" data-view="stats" hidden>
+      <div class="deco-head" aria-hidden="true"></div>
+      <header class="page-head">
+        <h1 class="script">Statistiques</h1>
+      </header>
+      <div id="stats-body"></div>
+    </section>
+
+    <!-- ───────────── Réglages ───────────── -->
+    <section class="view" id="view-settings" data-view="settings" hidden>
+      <div class="deco-head" aria-hidden="true"></div>
+      <header class="page-head">
+        <h1 class="script">Réglages</h1>
+        <p class="eyebrow">Apparence, export et compte</p>
+      </header>
+
+      <h2 class="section">Thème</h2>
+      <div class="seg" id="theme-seg" role="radiogroup" aria-label="Thème">
+        <button type="button" data-theme-choice="light"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>Clair</button>
+        <button type="button" data-theme-choice="dark"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Sombre</button>
+        <button type="button" data-theme-choice="auto"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg>Auto</button>
       </div>
-      <label class="field"><span>Notes (facultatif)</span>
-        <textarea id="f-notes" rows="3" maxlength="1000" placeholder="Goût, où je l'ai trouvée, édition…"></textarea>
-      </label>
-      <div class="sheet-actions">
-        <button type="button" class="btn ghost" data-close>Annuler</button>
-        <button type="submit" class="btn primary" id="f-submit">Enregistrer</button>
+
+      <h2 class="section">Exporter ma collection</h2>
+      <div class="card list">
+        <button type="button" class="list-row" data-export="image">
+          <span class="ico"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></span>
+          <span class="txt"><b>Image de la galerie</b><small>PNG, parfait pour WhatsApp</small></span><span class="chev" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="list-row" data-export="csv">
+          <span class="ico"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M3 15h18M10 4v16"/></svg></span>
+          <span class="txt"><b>Tableur</b><small>CSV, s'ouvre dans Excel</small></span><span class="chev" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="list-row" data-export="link">
+          <span class="ico"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span>
+          <span class="txt"><b>Lien vers ma collection</b><small>Lecture seule, avec tes filtres</small></span><span class="chev" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="list-row" data-export="json">
+          <span class="ico"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg></span>
+          <span class="txt"><b>Sauvegarde complète</b><small>Fichier JSON réimportable</small></span><span class="chev" aria-hidden="true"></span>
+        </button>
       </div>
-    </form>
+      <label class="toggle-line">
+        <input type="checkbox" id="export-all" checked>
+        <span class="switch" aria-hidden="true"></span>
+        <span>Exporter toute la collection <small id="export-scope"></small></span>
+      </label>
+
+      <h2 class="section">Compte</h2>
+      <div class="card list">
+        <button type="button" class="list-row" id="btn-import">
+          <span class="ico"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 19h16"/></svg></span>
+          <span class="txt"><b>Importer une sauvegarde</b><small>Ajoute les canettes d'un fichier JSON</small></span><span class="chev" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="list-row" id="btn-account">
+          <span class="ico"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>
+          <span class="txt"><b id="account-title">Compte</b><small id="account-sub"></small></span><span class="chev" aria-hidden="true"></span>
+        </button>
+      </div>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+      <p class="credits">Photos : <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, licence CC BY-SA</p>
+    </section>
+  </main>
+
+  <nav class="tabbar" id="tabbar" aria-label="Navigation">
+    <a href="#/" data-tab="gallery"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Galerie</a>
+    <a href="#/stats" data-tab="stats"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Stats</a>
+    <a href="#/reglages" data-tab="settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Réglages</a>
+  </nav>
+
+  <!-- Filtres (panneau du bas) -->
+  <dialog id="dlg-filters" class="sheet">
+    <span class="grabber" aria-hidden="true"></span>
+    <h2 class="script">Filtres</h2>
+    <h3 class="section">Note</h3>
+    <div class="chips wrap" id="f-note" role="radiogroup" aria-label="Filtrer par note">
+      <button type="button" class="chip" data-note="">Toutes</button>
+      <button type="button" class="chip" data-note="5">5 ★</button>
+      <button type="button" class="chip" data-note="4+">4 ★ et +</button>
+      <button type="button" class="chip" data-note="3+">3 ★ et +</button>
+      <button type="button" class="chip" data-note="0">Pas notées</button>
+    </div>
+    <h3 class="section">Trier par</h3>
+    <div class="chips wrap" id="f-sort" role="radiogroup" aria-label="Trier">
+      <button type="button" class="chip" data-sort="recent">Plus récentes</button>
+      <button type="button" class="chip" data-sort="name">Nom</button>
+      <button type="button" class="chip" data-sort="rating">Note</button>
+      <button type="button" class="chip" data-sort="series">Collection</button>
+    </div>
+    <div class="sheet-actions">
+      <button type="button" class="cta" id="filters-apply">Voir les canettes</button>
+      <button type="button" class="link" id="filters-reset">Réinitialiser</button>
+    </div>
   </dialog>
 
-  <!-- Export -->
-  <dialog id="dlg-export" class="sheet">
-    <div class="sheet-body">
-      <h2>Exporter / partager</h2>
-      <p class="muted" id="export-scope"></p>
-      <div class="export-list">
-        <button class="export-opt" data-export="image" type="button">
-          <strong>🖼️ Image (PNG)</strong><span>Un visuel de la galerie, idéal pour WhatsApp, Insta, Messenger…</span>
-        </button>
-        <button class="export-opt" data-export="html" type="button">
-          <strong>🌐 Page web (HTML)</strong><span>Un fichier à ouvrir dans n'importe quel navigateur, avec recherche.</span>
-        </button>
-        <button class="export-opt" data-export="csv" type="button">
-          <strong>📊 Tableur (CSV)</strong><span>Liste ouvrable dans Excel, Numbers ou Google Sheets.</span>
-        </button>
-        <button class="export-opt" data-export="link" type="button">
-          <strong>🔗 Lien vers la galerie</strong><span>Partage l'adresse du site avec les filtres actuels.</span>
-        </button>
-        <button class="export-opt" data-export="json" type="button">
-          <strong>💾 Sauvegarde (JSON)</strong><span>Copie complète, ré-importable dans l'appli.</span>
-        </button>
-        <label class="export-opt" id="import-opt" hidden>
-          <strong>📥 Importer une sauvegarde</strong><span>Ajoute les canettes d'un fichier JSON exporté.</span>
-          <input type="file" id="import-file" accept="application/json,.json" hidden>
-        </label>
-      </div>
-      <label class="check"><input type="checkbox" id="export-all"> Exporter toute la collection (ignorer les filtres)</label>
-      <p id="export-progress" class="muted" hidden></p>
-      <div class="sheet-actions"><button type="button" class="btn ghost" data-close>Fermer</button></div>
+  <!-- Canette déjà enregistrée -->
+  <dialog id="dlg-dupe" class="sheet">
+    <div class="deco-sheet" aria-hidden="true"></div>
+    <span class="grabber" aria-hidden="true"></span>
+    <div class="dupe-head">
+      <span class="warn"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.5"/></svg></span>
+      <div><h2 class="script" id="dupe-title">Tu l'as déjà !</h2><p id="dupe-sub"></p></div>
+    </div>
+    <div class="card dupe-can" id="dupe-can"></div>
+    <p class="tip"><b>Astuce</b><span>Si c'est une autre version (édition limitée, autre pays, nouveau design), tu peux l'ajouter quand même. Elle sera marquée « Version alternative ».</span></p>
+    <div class="sheet-actions">
+      <button type="button" class="cta" data-dupe="view">Voir ma canette</button>
+      <button type="button" class="cta outline" data-dupe="add">Ajouter quand même (autre version)</button>
+      <button type="button" class="link" data-dupe="cancel">Annuler</button>
     </div>
   </dialog>
 
   <!-- Connexion -->
-  <dialog id="dlg-auth" class="sheet small">
-    <form id="form-auth" class="sheet-body" method="dialog">
-      <h2>Connexion</h2>
-      <p class="muted">Réservé au propriétaire de la collection pour ajouter ou modifier des canettes.</p>
-      <label class="field"><span>E-mail</span><input id="a-email" type="email" autocomplete="username" required></label>
-      <label class="field"><span>Mot de passe</span><input id="a-password" type="password" autocomplete="current-password" required></label>
-      <div class="sheet-actions">
-        <button type="button" class="btn ghost" data-close>Annuler</button>
-        <button type="submit" class="btn primary">Se connecter</button>
-      </div>
+  <dialog id="dlg-auth" class="sheet">
+    <span class="grabber" aria-hidden="true"></span>
+    <h2 class="script">Connexion</h2>
+    <p class="muted small">Connecte-toi pour ajouter et modifier tes canettes. Sans connexion, la collection reste visible en lecture seule.</p>
+    <form id="auth-form" class="edit-form">
+      <label class="field"><span>E-mail</span><input type="email" id="auth-email" required autocomplete="username"></label>
+      <label class="field"><span>Mot de passe</span><input type="password" id="auth-password" required autocomplete="current-password"></label>
+      <p class="error" id="auth-error" hidden></p>
+      <button type="submit" class="cta">Se connecter</button>
+      <button type="button" class="link" data-close>Annuler</button>
     </form>
   </dialog>
 

@@ -3,47 +3,67 @@
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const STAR_PATH = 'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z';
+// Texte sans accents ni majuscules (recherche, comparaison de noms).
+export const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-export function starsHTML(rating, { size = 14 } = {}) {
+export const plural = (n, w, ws = w + 's') => `${n} ${n > 1 ? ws : w}`;
+
+export const STAR_PATH = 'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z';
+
+export function starsHTML(rating, size = 12) {
   let out = '';
   for (let i = 1; i <= 5; i++) {
-    out += `<svg class="star ${i <= rating ? 'on' : ''}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH}"/></svg>`;
+    out += `<svg class="${i <= rating ? 'on' : ''}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH}"/></svg>`;
   }
-  return `<span class="stars" role="img" aria-label="${rating} sur 5">${out}</span>`;
+  return `<span class="stars" role="img" aria-label="${rating ? `${rating} sur 5` : 'Pas encore notée'}">${out}</span>`;
 }
 
-// Couleur stable par série (pour les badges et les vignettes de remplacement).
-const KNOWN = {
-  original: 140, ultra: 200, juice: 330, rehab: 40, java: 25,
-  reserve: 0, 'zero sugar': 190, nitro: 260, hydro: 175,
-};
-export function seriesHue(series) {
-  const key = String(series || '').toLowerCase();
-  if (key in KNOWN) return KNOWN[key];
+// ───── Décor bohème : formes organiques et branches d'olivier ─────
+const BLOBS = [
+  'M44.6,-58.3C57.3,-49.7,66.2,-35.1,70.1,-19.3C74,-3.5,72.9,13.5,65.7,27.4C58.5,41.3,45.2,52.2,30.2,59.6C15.2,67,-1.5,70.9,-18.4,67.6C-35.3,64.3,-52.4,53.8,-62.3,38.6C-72.2,23.4,-74.9,3.5,-70.3,-14.2C-65.7,-31.9,-53.8,-47.4,-38.9,-55.5C-24,-63.6,-6,-64.3,9.6,-62.6C25.2,-60.9,31.9,-66.9,44.6,-58.3Z',
+  'M39.9,-51.9C50.6,-41.2,57.2,-27.2,61.3,-11.6C65.4,4,67,21.2,59.6,33.4C52.2,45.6,35.8,52.8,19.1,58.7C2.4,64.6,-14.6,69.2,-29.4,64.3C-44.2,59.4,-56.8,45,-63.5,28.3C-70.2,11.6,-71,-7.4,-63.7,-22.1C-56.4,-36.8,-41,-47.2,-26.1,-56.8C-11.2,-66.4,3.2,-75.2,16.4,-72.1C29.6,-69,29.2,-62.6,39.9,-51.9Z',
+];
+
+export function blob(size, style, cls = 'b1', shape = 0, rot = 0) {
+  return `<svg class="deco" width="${size}" height="${size}" viewBox="0 0 200 200" aria-hidden="true" style="${style};transform:rotate(${rot}deg)"><path class="${cls}" d="${BLOBS[shape]}" transform="translate(100 100)"/></svg>`;
+}
+
+const SPRIG_INNER = (() => {
+  let s = '<path class="stem" d="M30 160 C27 110 34 60 30 4"/>';
+  for (let i = 0; i < 8; i++) {
+    const y = 150 - i * 17;
+    const left = i % 2 === 0;
+    s += `<ellipse class="leaf" cx="${left ? 21 : 39}" cy="${y}" rx="5" ry="13" transform="rotate(${left ? -35 : 35} ${left ? 21 : 39} ${y})"/>`;
+  }
+  return s + '<ellipse class="leaf" cx="30" cy="8" rx="4.5" ry="10"/>';
+})();
+
+export function sprig(h, style, rot = 0) {
+  const w = Math.round(h * 60 / 160);
+  return `<svg class="deco" width="${w}" height="${h}" viewBox="0 0 60 160" aria-hidden="true" style="${style};transform:rotate(${rot}deg)">${SPRIG_INNER}</svg>`;
+}
+
+export const headDeco = () =>
+  blob(170, 'right:-50px;top:-40px', 'b1', 0, 10)
+  + blob(70, 'right:70px;top:30px', 'bt', 1)
+  + sprig(150, 'right:26px;top:6px', 18);
+
+export const smallHeadDeco = () =>
+  blob(150, 'right:-60px;top:-50px', 'b1', 0, 10) + sprig(110, 'right:8px;top:-10px', 24);
+
+// Décor d'une carte, choisi de façon stable à partir de l'identifiant.
+export function cardDeco(id) {
   let h = 0;
-  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return h;
+  for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const cls = ['b1', 'b3', 'b2'][h % 3];
+  const out = blob(96, 'right:-38px;top:-40px', cls, h % 2, (h % 4) * 40);
+  return h % 3 === 0 ? out + sprig(56, 'right:8px;top:2px', -15) : out;
 }
 
-// Vignette SVG quand une canette n'a pas encore de photo.
-export function placeholderSVG(can) {
-  const h = seriesHue(can.series);
-  const initials = esc((can.name || '?').trim().slice(0, 2).toUpperCase());
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
-  <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="hsl(${h} 70% 30%)"/><stop offset=".5" stop-color="hsl(${h} 80% 55%)"/><stop offset="1" stop-color="hsl(${h} 70% 28%)"/></linearGradient></defs>
-  <rect width="300" height="300" fill="#f4f4f6"/>
-  <rect x="105" y="40" width="90" height="220" rx="16" fill="url(#g)"/>
-  <rect x="112" y="32" width="76" height="14" rx="6" fill="#b9bcc4"/>
-  <text x="150" y="165" font-family="system-ui,sans-serif" font-size="34" font-weight="800" fill="#fff" text-anchor="middle">${initials}</text>
-</svg>`;
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-}
+export const CAN_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M8 3h8M7 5h10l-1 2v11l1 2H7l1-2V7z"/></svg>';
 
-export const imageSrc = (can) => can.image_url || placeholderSVG(can);
-
-// Redimensionne une photo avant envoi (≈ 800 px, WebP ou JPEG).
-export async function resizeImage(file, max = 800) {
+// Redimensionne une photo avant envoi (≈ 900 px, WebP ou JPEG).
+export async function resizeImage(file, max = 900) {
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const w = Math.round(bmp.width * scale);
@@ -67,23 +87,7 @@ export function toast(msg, kind = '') {
   el.textContent = msg;
   el.className = `toast show ${kind}`;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3400);
 }
 
-// Transforme une URL d'image en data URL (pour les exports autonomes).
-export async function inlineImage(src) {
-  if (!src || src.startsWith('data:')) return src;
-  try {
-    const res = await fetch(src, { mode: 'cors', credentials: 'omit' });
-    if (!res.ok) throw new Error(res.status);
-    const blob = await res.blob();
-    return await new Promise((ok, ko) => {
-      const r = new FileReader();
-      r.onload = () => ok(r.result);
-      r.onerror = ko;
-      r.readAsDataURL(blob);
-    });
-  } catch {
-    return src; // l'image restera chargée depuis son adresse d'origine
-  }
-}
+export const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '');

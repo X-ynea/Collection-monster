@@ -4,7 +4,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, STORAGE_BUCKET } from './config.js';
 const CACHE_KEY = 'mc_cache_rows';
 const LOCAL_KEY = 'mc_local_cans';
 
-const FIELDS = ['name', 'series', 'rating', 'notes', 'image_url', 'image_path', 'created_at'];
+const FIELDS = ['name', 'series', 'rating', 'notes', 'image_url', 'image_path', 'image_source', 'barcode', 'alt_version', 'created_at'];
 
 function clean(can) {
   const out = {};
@@ -12,7 +12,11 @@ function clean(can) {
   out.name = String(out.name ?? '').trim();
   out.series = String(out.series ?? '').trim() || 'Original';
   out.rating = Math.max(0, Math.min(5, Math.round(Number(out.rating) || 0)));
-  out.notes = out.notes ? String(out.notes) : null;
+  out.notes = out.notes ? String(out.notes).trim() || null : null;
+  if ('barcode' in out) out.barcode = String(out.barcode ?? '').replace(/\D/g, '') || null;
+  if ('alt_version' in out) out.alt_version = Boolean(out.alt_version);
+  if ('image_source' in out && !['off', 'perso'].includes(out.image_source)) out.image_source = null;
+  if (!out.image_url) { out.image_url = null; out.image_path = null; }
   return out;
 }
 
@@ -90,17 +94,17 @@ class SupabaseStore {
     if (!imageBlob && payload.image_url?.startsWith('data:')) {
       imageBlob = await (await fetch(payload.image_url)).blob();
     }
-    const oldPath = can.id && imageBlob ? can.image_path : null;
-    if (imageBlob) Object.assign(payload, await this.uploadImage(imageBlob));
-    else if (can.id && can._imageRemoved) payload.image_path = null;
+    if (imageBlob) Object.assign(payload, await this.uploadImage(imageBlob), { image_source: 'perso' });
 
     const q = can.id
       ? this.sb.from('cans').update(payload).eq('id', can.id)
       : this.sb.from('cans').insert(payload);
     const { data, error } = await q.select().single();
     if (error) throw error;
-    const stale = oldPath || (can._imageRemoved ? can.image_path : null);
-    if (stale) this.sb.storage.from(STORAGE_BUCKET).remove([stale]);
+    // L'ancienne photo perso n'est plus utilisée : on la supprime du Storage.
+    if (can._prevPath && can._prevPath !== data.image_path) {
+      this.sb.storage.from(STORAGE_BUCKET).remove([can._prevPath]);
+    }
     return data;
   }
 
@@ -134,7 +138,7 @@ class LocalStore {
   async save(can, imageBlob) {
     const rows = this.read();
     const payload = clean(can);
-    if (imageBlob) payload.image_url = await blobToDataURL(imageBlob);
+    if (imageBlob) Object.assign(payload, { image_url: await blobToDataURL(imageBlob), image_source: 'perso' });
     const now = new Date().toISOString();
     if (can.id) {
       const i = rows.findIndex((r) => r.id === can.id);

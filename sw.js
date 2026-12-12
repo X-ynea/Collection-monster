@@ -12,7 +12,14 @@ const ASSETS = [
   'js/ui.js',
   'js/export.js',
   'js/config.js',
+  'js/off.js',
+  'js/scanner.js',
   'vendor/supabase.js',
+  'vendor/zxing.min.js',
+  'fonts/dancing-script-700.woff2',
+  'fonts/poppins-400.woff2',
+  'fonts/poppins-500.woff2',
+  'fonts/poppins-600.woff2',
   'manifest.webmanifest',
   'icons/icon.svg',
   'icons/icon-192.png',
@@ -36,8 +43,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Photos stockées dans Supabase Storage : cache d'abord (elles ne changent jamais).
-  if (url.pathname.includes('/storage/v1/object/public/')) {
+  // Photos (Supabase Storage, Open Food Facts) : cache d'abord, elles ne changent pas.
+  if (url.pathname.includes('/storage/v1/object/public/') || url.hostname === 'images.openfoodfacts.org') {
     e.respondWith(cacheFirstImage(url.href));
     return;
   }
@@ -68,7 +75,12 @@ async function cacheFirstImage(href) {
   const hit = await cache.match(href);
   if (hit) return hit;
   // Requête CORS pour que l'image reste utilisable dans l'export PNG.
-  const res = await fetch(new Request(href, { mode: 'cors', credentials: 'omit' }));
-  if (res.ok) cache.put(href, res.clone());
-  return res;
+  try {
+    const res = await fetch(new Request(href, { mode: 'cors', credentials: 'omit' }));
+    if (res.ok) cache.put(href, res.clone());
+    return res;
+  } catch {
+    // Pas de CORS ou hors ligne : on retente en simple image (non mise en cache).
+    return fetch(href, { mode: 'no-cors' });
+  }
 }

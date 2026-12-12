@@ -12,7 +12,7 @@ export const SUPABASE_URL = '';        // ex. 'https://abcdefgh.supabase.co'
 export const SUPABASE_ANON_KEY = '';   // ex. 'eyJhbGciOi...' ou 'sb_publishable_...'
 export const STORAGE_BUCKET = 'cans';
 
-// Séries proposées par défaut dans le formulaire (tu peux en saisir d'autres).
+// Collections proposées dans le formulaire (le bouton « + Nouvelle » permet d'en créer d'autres).
 export const DEFAULT_SERIES = [
   'Original', 'Ultra', 'Juice', 'Rehab', 'Java', 'Reserve',
   'Zero Sugar', 'Nitro', 'Hydro', 'Éditions limitées',

@@ -1,6 +1,6 @@
 # 🥫 Collection Monster
 
-Une PWA pour gérer ta collection de canettes Monster : galerie avec photos, recherche, filtres par série et par note, et exports à partager.
+Une PWA pour gérer ta collection de canettes Monster : galerie de cartes, scan du code-barres avec photos Open Food Facts, détection des doublons, stats, thème clair/sombre et exports à partager.
 
 - **Site statique**, sans étape de build, hébergé sur **GitHub Pages**
 - **Base de données Supabase** (table + stockage des photos)
@@ -10,14 +10,16 @@ Une PWA pour gérer ta collection de canettes Monster : galerie avec photos, rec
 
 | | |
 |---|---|
-| 🖼️ **Galerie** | Cartes avec photo, nom, série (badge coloré) et note sur 5 étoiles |
-| 🔍 **Recherche** | Par nom ou série, sans tenir compte des accents (« peche » trouve « Pêche ») |
-| 🏷️ **Filtres** | Par série (Rehab, Juice, Ultra… plusieurs à la fois possibles), par note, avec tri |
-| ✏️ **Gestion** | Ajout, modification, suppression ; photo prise depuis le téléphone (redimensionnée automatiquement) ou par URL |
-| 📤 **Export** | Image PNG de la galerie, page HTML autonome, CSV (Excel), lien vers la galerie filtrée, sauvegarde JSON ré-importable |
-| 📱 **PWA** | Installable (« Ajouter à l'écran d'accueil »), fonctionne hors ligne avec la dernière version chargée |
+| 🗂️ **Galerie** | Cartes en 2 colonnes (collection, nom, note sur 5 étoiles), recherche sans accents, pastilles par collection, filtres par note et tri |
+| 🥫 **Fiche** | Photo en arche, note modifiable d'un geste, collection, code-barres, date d'ajout, commentaire |
+| 📷 **Ajout** | Scan du code-barres avec la caméra ou recherche par nom → nom, photo et collection préremplis depuis [Open Food Facts](https://world.openfoodfacts.org). Possibilité de prendre ta propre photo |
+| ⚠️ **Doublons** | Au scan ou à l'enregistrement : alerte si le code-barres ou un nom très proche existe déjà. Tu peux ajouter quand même, la canette est marquée « Version alternative » |
+| 📊 **Stats** | Nombre de canettes et de collections, note moyenne, répartition par collection et par note, top 3 |
+| ⚙️ **Réglages** | Thème clair / sombre / auto, exports, import, compte |
+| 📤 **Export** | Image PNG des cartes (WhatsApp…), CSV (Excel), lien vers la galerie, sauvegarde JSON réimportable |
+| 📱 **PWA** | Installable sur l'écran d'accueil, fonctionne hors ligne avec la dernière version chargée |
 
-Les exports portent sur **les canettes affichées** (filtres compris), ou sur toute la collection si tu coches la case. Sur mobile, les fichiers s'ouvrent directement dans le menu de partage (WhatsApp, Messages…).
+Le scan utilise le lecteur intégré du navigateur quand il existe (Chrome Android), sinon la bibliothèque ZXing (iPhone…). Il faut que le site soit en **https** (c'est le cas sur GitHub Pages).
 
 ## Mise en route
 
@@ -39,7 +41,9 @@ export const SUPABASE_ANON_KEY = 'eyJhbGciOi...';
 
 Tu peux publier cette clé sans risque : elle est faite pour être utilisée dans le navigateur. Les règles RLS du script SQL protègent les données.
 
-Tant que ces valeurs sont vides, l'appli tourne en **mode démo** : les données restent dans le navigateur. Tu peux ensuite les transférer avec *Exporter → Sauvegarde (JSON)* puis *Importer une sauvegarde* une fois connecté. Les photos sont alors envoyées dans Supabase.
+Tant que ces valeurs sont vides, l'appli tourne en **mode démo** : les données restent dans le navigateur. Tu peux ensuite les transférer avec *Réglages → Sauvegarde complète* puis *Réglages → Importer une sauvegarde* une fois connectée. Les photos perso sont alors envoyées dans Supabase.
+
+> Tu avais déjà lancé une ancienne version du script ? Relance-le : il ajoute les nouvelles colonnes (`barcode`, `alt_version`, `image_source`) sans toucher à tes données.
 
 ### 3. Publier sur GitHub Pages
 
@@ -49,7 +53,7 @@ Tant que ces valeurs sont vides, l'appli tourne en **mode démo** : les données
 
 ### 4. Utiliser
 
-- Ouvre le site et clique sur l'icône 👤 en haut à droite pour te connecter. Les boutons **Ajouter**, **Modifier** et **Supprimer** apparaissent.
+- Ouvre le site, va dans **Réglages → Se connecter**. Le bouton **+** (ajout) et le crayon (modifier) apparaissent.
 - Les visiteurs (non connectés) voient la galerie en lecture seule : tu peux leur envoyer le lien directement.
 - Sur téléphone, utilise **Partager → Sur l'écran d'accueil** (iPhone) ou **Installer l'application** (Android/Chrome).
 
@@ -70,23 +74,29 @@ Les photos restent accessibles à qui connaît leur URL exacte. Pour les rendre 
 python3 -m http.server 8000
 ```
 
-Puis ouvre http://localhost:8000.
+Puis ouvre http://localhost:8000. La caméra ne fonctionne qu'en https ou sur `localhost`.
 
 ## Structure
 
 ```
-index.html              page unique
-css/style.css           styles (thème sombre)
-js/config.js            ⚙️ configuration Supabase + séries proposées
-js/app.js               galerie, filtres, formulaires
+index.html              page unique (5 écrans + panneaux)
+css/style.css           styles, thème bohème clair et sombre
+js/config.js            ⚙️ configuration Supabase + collections proposées
+js/app.js               navigation, galerie, fiche, ajout, doublons, stats, réglages
 js/store.js             accès aux données (Supabase ou mode démo)
-js/export.js            exports PNG / HTML / CSV / JSON
-js/ui.js                utilitaires (étoiles, couleurs, images)
-sw.js                   service worker (hors ligne)
+js/off.js               Open Food Facts (code-barres, catalogue Monster)
+js/scanner.js           lecture du code-barres avec la caméra
+js/export.js            exports PNG / CSV / JSON
+js/ui.js                utilitaires (étoiles, décor, images)
+sw.js                   service worker (hors ligne, cache des photos)
 manifest.webmanifest    manifeste PWA
-vendor/supabase.js      supabase-js v2 (copie locale, pour le hors ligne)
+fonts/                  Dancing Script et Poppins (licence SIL OFL)
+vendor/supabase.js      supabase-js v2 (copie locale)
+vendor/zxing.min.js     @zxing/library 0.23 (Apache 2.0), lecteur de code-barres
 supabase/schema.sql     schéma de la base
 ```
+
+Photos des canettes : Open Food Facts, sous licence [CC BY-SA](https://creativecommons.org/licenses/by-sa/3.0/deed.fr).
 
 ---
 
