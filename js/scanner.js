@@ -66,6 +66,7 @@ export async function startScan(video, onCode) {
     try {
       const ZX = await loadZXing();
       const hints = new Map();
+      hints.set(ZX.DecodeHintType.TRY_HARDER, true); // codes-barres verticaux ou inclinés
       hints.set(ZX.DecodeHintType.POSSIBLE_FORMATS, [ZX.BarcodeFormat.EAN_13, ZX.BarcodeFormat.EAN_8, ZX.BarcodeFormat.UPC_A, ZX.BarcodeFormat.UPC_E]);
       const reader = new ZX.BrowserMultiFormatReader(hints, 200);
       zxControls = reader;

@@ -6,6 +6,7 @@ import {
 } from './ui.js';
 import { lookupBarcode, searchByName, loadCatalog, cleanName, guessSeries, isBarcode } from './off.js';
 import { startScan } from './scanner.js';
+import { takePhoto, lockPortrait, unlockOrientation } from './camera.js';
 import { deliver, toCSV, toJSON, toImage, parseImport } from './export.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -129,7 +130,7 @@ function askDuplicate(dupe) {
   $('#dupe-sub').textContent = sub;
   const c = dupe.can;
   $('#dupe-can').innerHTML = `
-    <div class="thumb">${c.image_url ? `<img src="${esc(c.image_url)}" alt="">` : ''}</div>
+    <div class="thumb">${c.image_url ? `<img class="zoomable" src="${esc(c.image_url)}" alt="Voir la photo en grand">` : ''}</div>
     <div class="t">
       <small>${esc(c.series)} · dans ta collection</small>
       <b>${esc(c.name)}</b>
@@ -146,6 +147,34 @@ function closeDuplicate(answer) {
   const r = dupeResolve;
   dupeResolve = null;
   r?.(answer);
+}
+
+// ═════════════════════════ Confirmation (style de l'appli) ═════════════════════════
+function confirmSheet({ title, text = '', ok = 'Confirmer', cancel = 'Annuler', danger = false }) {
+  const dlg = $('#dlg-confirm');
+  $('#confirm-title').textContent = title;
+  $('#confirm-text').textContent = text;
+  $('#confirm-text').hidden = !text;
+  const okBtn = $('#confirm-ok');
+  okBtn.textContent = ok;
+  okBtn.classList.toggle('danger', danger);
+  $('#confirm-cancel').textContent = cancel;
+  dlg.showModal();
+  return new Promise((resolve) => {
+    const ac = new AbortController();
+    const done = (v) => { ac.abort(); if (dlg.open) dlg.close(); resolve(v); };
+    okBtn.addEventListener('click', () => done(true), { signal: ac.signal });
+    $('#confirm-cancel').addEventListener('click', () => done(false), { signal: ac.signal });
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) done(false); }, { signal: ac.signal });
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(false); }, { signal: ac.signal });
+  });
+}
+
+// Photo en grand
+function openLightbox(src) {
+  if (!src) return;
+  $('#lightbox-img').src = src;
+  $('#dlg-photo').showModal();
 }
 
 // ═════════════════════════ Galerie ═════════════════════════
@@ -218,7 +247,7 @@ function renderDetail(id) {
     return;
   }
   const photo = can.image_url
-    ? `<img src="${esc(can.image_url)}" alt="${esc(can.name)}">`
+    ? `<img class="zoomable" src="${esc(can.image_url)}" alt="${esc(can.name)}">`
     : CAN_ICON;
   const rows = [
     ['Collection', esc(can.series)],
@@ -366,7 +395,7 @@ function renderPhotoCard() {
     actions.push(myPhoto());
   }
   $('#photo-card').innerHTML = `
-    <div class="thumb ${src ? '' : 'empty'}">${src ? `<img src="${esc(src)}" alt="">` : CAN_ICON}</div>
+    <div class="thumb ${src ? '' : 'empty'}">${src ? `<img class="zoomable" src="${esc(src)}" alt="Voir la photo en grand">` : CAN_ICON}</div>
     <div class="body">
       <span class="kicker">${esc(kicker)}</span>
       ${desc ? `<span class="desc">${esc(desc)}</span>` : ''}
@@ -449,11 +478,13 @@ async function setScanning(on) {
   if (!on) {
     stopScanFn?.();
     stopScanFn = null;
+    unlockOrientation();
     box.classList.remove('on');
     $('#scan-toggle').textContent = 'Touche pour scanner le code-barres';
     return;
   }
   box.classList.add('on');
+  lockPortrait();
   $('#scan-toggle').textContent = 'Vise le code-barres… (touche pour arrêter)';
   try {
     stopScanFn = await startScan($('#scan-video'), onBarcode);
@@ -506,6 +537,25 @@ function renderOffResults(list, q) {
     : `<li class="msg">Rien trouvé pour « ${esc(q)} ». Tu peux remplir le nom à la main.</li>`;
 }
 
+async function openCamera() {
+  let result;
+  try {
+    result = await takePhoto();
+  } catch {
+    // Caméra indisponible ou refusée : sélecteur de fichier du téléphone
+    $('#photo-file').click();
+    return;
+  }
+  if (!result || !draft) return;
+  if (result instanceof File) { pickPhotoFile(result); return; }
+  if (draft.blobURL) URL.revokeObjectURL(draft.blobURL);
+  draft.blob = result;
+  draft.blobURL = URL.createObjectURL(result);
+  draft.image_source = 'perso';
+  draft.dirty = true;
+  renderPhotoCard();
+}
+
 async function pickPhotoFile(file) {
   if (!file) return;
   try {
@@ -523,7 +573,7 @@ async function pickPhotoFile(file) {
 
 function photoAction(kind) {
   const d = draft;
-  if (kind === 'file') { $('#photo-file').click(); return; }
+  if (kind === 'file') { openCamera(); return; }
   if (d.blobURL) URL.revokeObjectURL(d.blobURL);
   d.blob = null; d.blobURL = null;
   if (kind === 'off' && d.off?.image) {
@@ -594,7 +644,8 @@ async function submitEdit(e) {
 
 async function deleteCurrent() {
   const can = state.rows.find((r) => r.id === draft?.id);
-  if (!can || !confirm(`Supprimer « ${can.name} » de ta collection ?`)) return;
+  if (!can) return;
+  if (!(await confirmSheet({ title: 'Supprimer ?', text: `« ${can.name} » sera retirée de ta collection. Cette action est définitive.`, ok: 'Supprimer', danger: true }))) return;
   try {
     await store.remove(can);
     state.rows = state.rows.filter((r) => r.id !== can.id);
@@ -607,8 +658,14 @@ async function deleteCurrent() {
   }
 }
 
-function closeEdit() {
-  if (draft?.dirty && !confirm('Abandonner cette canette ?')) return;
+async function closeEdit() {
+  if (draft?.dirty && !(await confirmSheet({
+    title: draft.id ? 'Annuler les modifications ?' : 'Abandonner cette canette ?',
+    text: draft.id ? 'Tes changements ne seront pas enregistrés.' : "Elle ne sera pas ajoutée à ta collection.",
+    ok: draft.id ? 'Annuler les modifications' : 'Abandonner',
+    cancel: 'Continuer',
+    danger: true,
+  }))) return;
   draft = null;
   goBack();
 }
@@ -642,7 +699,7 @@ function renderStats() {
     </div>
     <h2 class="section">Répartition des notes</h2>
     <div class="card cols" role="img" aria-label="${notes.map(([n, v]) => `${v} à ${n} étoiles`).join(', ')}">${notes.map(([n, v]) => `
-      <div><b>${v}</b><i class="${n >= 4 ? 'hi' : ''}" style="height:${(v / nmax) * 56}px"></i><span>${n}★</span></div>`).join('')}
+      <div><b>${v}</b><i class="${!v ? 'zero' : n >= 4 ? 'hi' : ''}" style="height:${(v / nmax) * 56}px"></i><span>${n}★</span></div>`).join('')}
     </div>
     ${unrated ? `<p class="stats-note">${plural(unrated, 'canette')} pas encore ${unrated > 1 ? 'notées' : 'notée'}.</p>` : ''}
     ${top.length ? `<h2 class="section">Ton top ${top.length}</h2>
@@ -738,7 +795,7 @@ async function runImport(file) {
 async function accountAction() {
   if (store.mode === 'local') { toast('Renseigne Supabase dans js/config.js pour activer les comptes.'); return; }
   if (store.user) {
-    if (!confirm('Se déconnecter ?')) return;
+    if (!(await confirmSheet({ title: 'Se déconnecter ?', text: 'La collection restera visible en lecture seule.', ok: 'Se déconnecter' }))) return;
     await store.signOut();
     toast('Déconnectée');
     return;
@@ -939,6 +996,13 @@ function bind() {
   $('#edit-form').addEventListener('submit', submitEdit);
   $('#edit-delete').addEventListener('click', deleteCurrent);
 
+  // Photo en grand : un toucher sur une photo l'ouvre, un autre la ferme
+  document.addEventListener('click', (e) => {
+    const img = e.target.closest('img.zoomable');
+    if (img) { e.stopPropagation(); openLightbox(img.currentSrc || img.src); }
+  }, true);
+  $('#dlg-photo').addEventListener('click', () => $('#dlg-photo').close());
+
   // Doublon
   const dlgD = $('#dlg-dupe');
   dlgD.addEventListener('click', (e) => {
@@ -983,7 +1047,7 @@ function bind() {
 async function start() {
   // Décor des en-têtes
   $$('.deco-head').forEach((el) => { el.innerHTML = el.classList.contains('small') ? smallHeadDeco() : headDeco(); });
-  $('.deco-sheet').innerHTML = blob(150, 'right:-50px;top:-60px', 'b1', 0, 20) + sprig(90, 'right:14px;top:-6px', 28);
+  $$('.deco-sheet').forEach((el) => { el.innerHTML = blob(150, 'right:-50px;top:-60px', 'b1', 0, 20) + sprig(90, 'right:14px;top:-6px', 28); });
 
   readURL();
   $('#q').value = state.q;

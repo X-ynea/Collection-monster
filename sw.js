@@ -14,6 +14,7 @@ const ASSETS = [
   'js/config.js',
   'js/off.js',
   'js/scanner.js',
+  'js/camera.js',
   'vendor/supabase.js',
   'vendor/zxing.min.js',
   'fonts/dancing-script-700.woff2',

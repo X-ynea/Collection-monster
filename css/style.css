@@ -70,6 +70,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -350,6 +351,7 @@ body.no-tabs .view { padding-bottom: calc(env(safe-area-inset-bottom) + 32px); }
 .cols > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
 .cols i { width: 26px; border-radius: 8px 8px 3px 3px; background: var(--blob2); min-height: 3px; }
 .cols i.hi { background: var(--terra); }
+.cols i.zero { background: var(--line); }
 .cols span { color: var(--muted); }
 .cols b { font-weight: 600; }
 .stats-note { margin: -2px 0 0; font-size: 12px; color: var(--muted); }
@@ -411,6 +413,46 @@ dialog.sheet h2.script { font-size: 32px; }
 .tip { margin: 0; display: flex; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--soft); font-size: 12px; line-height: 1.45; }
 .tip b { color: var(--olive); }
 .error { margin: 0; color: var(--danger); font-size: 13px; }
+
+/* Confirmation */
+#dlg-confirm p { margin: 0; font-size: 14px; }
+#confirm-ok.danger { background: var(--danger); color: #fff; }
+
+/* Appareil photo */
+dialog.camera {
+  position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0;
+  border: 0; background: #000; color: #fff; overflow: hidden;
+}
+dialog.camera::backdrop { background: #000; }
+dialog.camera video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cam-mask { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; padding-bottom: 40px; }
+.cam-frame {
+  aspect-ratio: 16 / 27; width: min(68vw, calc(58dvh * 16 / 27));
+  border-radius: 50% 50% 6.25% 6.25% / 29.6% 29.6% 3.7% 3.7%;
+  box-shadow: 0 0 0 100vmax rgba(20, 14, 10, .62); outline: 2px solid #D0926A; outline-offset: 0;
+}
+.cam-top { position: absolute; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top) + 16px) 16px 0; display: flex; align-items: flex-start; gap: 12px; }
+.cam-top p { margin: 6px 0 0; font-size: 13px; line-height: 1.4; text-shadow: 0 1px 4px #000; }
+.cam-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 32px calc(env(safe-area-inset-bottom) + 28px); display: flex; align-items: center; justify-content: space-between; }
+.cam-round {
+  width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .18); color: #fff;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.cam-round.ghost { visibility: hidden; }
+.cam-shutter { width: 76px; height: 76px; border-radius: 50%; border: 5px solid #fff; background: #D0926A; box-shadow: 0 0 0 3px rgba(0, 0, 0, .25); }
+.cam-shutter:active { transform: scale(.94); }
+
+/* Photo en grand */
+dialog.lightbox {
+  position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0;
+  border: 0; background: rgba(20, 14, 10, .94); display: none; align-items: center; justify-content: center;
+}
+dialog.lightbox[open] { display: flex; }
+dialog.lightbox::backdrop { background: transparent; }
+dialog.lightbox img { max-width: 94vw; max-height: 86dvh; object-fit: contain; border-radius: 14px; }
+dialog.lightbox .cam-round { position: absolute; top: calc(env(safe-area-inset-top) + 16px); right: 16px; }
+.zoomable { cursor: zoom-in; }
 
 /* Message temporaire */
 .toast {
