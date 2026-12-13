@@ -38,6 +38,13 @@ drop trigger if exists cans_touch on public.cans;
 create trigger cans_touch before update on public.cans
   for each row execute function public.touch_updated_at();
 
+-- Droits d'accès à la table via l'API (les projets Supabase récents ne les
+-- donnent plus automatiquement). Les règles RLS ci-dessous filtrent ensuite
+-- ce que chacun peut réellement lire ou modifier.
+grant usage on schema public to anon, authenticated;
+grant select on public.cans to anon, authenticated;
+grant insert, update, delete on public.cans to authenticated;
+
 -- 2. Sécurité (RLS) ----------------------------------------------------
 --  • Tout le monde peut VOIR la collection (pour pouvoir la partager).
 --  • Seul le propriétaire connecté peut ajouter / modifier / supprimer.
