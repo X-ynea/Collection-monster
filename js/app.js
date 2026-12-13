@@ -204,7 +204,7 @@ function renderGallery() {
   $('#count').textContent = state.loading ? 'Chargement…'
     : list.length === total ? `${plural(total, 'canette')} Monster`
       : `${list.length} sur ${plural(total, 'canette')}`;
-  $('#filters-dot').hidden = !(state.note || state.sort !== 'recent');
+  $('#filters-dot').hidden = !(state.series || state.note || state.sort !== 'recent');
   $('#fab').hidden = !store.canEdit || state.view !== 'gallery';
 
   const grid = $('#grid');
@@ -886,13 +886,6 @@ function bind() {
     clearTimeout(qTimer);
     qTimer = setTimeout(() => { state.q = e.target.value; writeURL(); renderGallery(); }, 120);
   });
-  $('#chips').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-series]');
-    if (!b) return;
-    state.series = state.series === b.dataset.series ? '' : b.dataset.series;
-    writeURL();
-    renderGallery();
-  });
   $('#empty').addEventListener('click', (e) => {
     if (!e.target.closest('[data-action="clear-filters"]')) return;
     Object.assign(state, { q: '', series: '', note: '', sort: 'recent' });
@@ -915,11 +908,13 @@ function bind() {
     const s = e.target.closest('[data-sort]');
     if (n) state.note = n.dataset.note;
     if (s) state.sort = s.dataset.sort;
-    if (n || s) { writeURL(); renderGallery(); syncFilterSheet(); }
+    const c = e.target.closest('[data-series]');
+    if (c) state.series = state.series === c.dataset.series ? '' : c.dataset.series;
+    if (n || s || c) { writeURL(); renderGallery(); syncFilterSheet(); }
   });
   $('#filters-apply').addEventListener('click', () => dlgF.close());
   $('#filters-reset').addEventListener('click', () => {
-    state.note = ''; state.sort = 'recent';
+    state.series = ''; state.note = ''; state.sort = 'recent';
     writeURL(); renderGallery(); syncFilterSheet();
   });
 

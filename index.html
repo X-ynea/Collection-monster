@@ -44,7 +44,6 @@
           <span class="dot" id="filters-dot" hidden></span>
         </button>
       </div>
-      <div class="chips scroll" id="chips" role="group" aria-label="Filtrer par collection"></div>
       <div class="grid" id="grid" aria-live="polite"></div>
       <div class="empty" id="empty" hidden></div>
       <a href="#/ajout" class="fab" id="fab" aria-label="Ajouter une canette" hidden>
@@ -189,6 +188,8 @@
   <dialog id="dlg-filters" class="sheet">
     <span class="grabber" aria-hidden="true"></span>
     <h2 class="script">Filtres</h2>
+    <h3 class="section">Collection</h3>
+    <div class="chips wrap" id="chips" role="group" aria-label="Filtrer par collection"></div>
     <h3 class="section">Note</h3>
     <div class="chips wrap" id="f-note" role="radiogroup" aria-label="Filtrer par note">
       <button type="button" class="chip" data-note="">Toutes</button>
